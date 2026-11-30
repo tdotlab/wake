@@ -1,4 +1,4 @@
-# Wake
+# Wake: Notes & Journal
 
 ![Wake — A shared memory for your agents.](docs/wake-banner.png)
 
@@ -8,7 +8,7 @@ On top of that sits the part that makes Wake more than a folder of notes: **nigh
 
 Both halves are optional. Use the vault alone, the journals alone, or both.
 
-**Use Wake with Hermes:** [`wake-notes` is a community plugin in the Hermes Marketplace](https://hermes-agent.nousresearch.com/marketplace/wake-notes). Install it with `hermes plugins install wake-notes`, then run `hermes wake-notes setup`. Setup offers vault and profile-skill options and a nightly journal job, with an explicit opt-out. See the [plugin guide](plugins/wake/README.md) for requirements, privacy, and removal. The plugin does not modify Hermes built-in memory; the standalone multi-agent workflow below remains independent.
+**Use Wake with Hermes:** [Wake: Notes & Journal is a community plugin in the Hermes Marketplace](https://hermes-agent.nousresearch.com/marketplace/wake-notes). Install it with `hermes plugins install wake-notes`, then run `hermes wake-notes setup`. Setup offers vault and profile-skill options and a nightly journal job, with an explicit opt-out. See the [plugin guide](plugins/wake/README.md) for requirements, privacy, and removal. The plugin does not modify Hermes built-in memory; the standalone multi-agent workflow below remains independent.
 
 ## The starter vault
 

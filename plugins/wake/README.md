@@ -1,10 +1,10 @@
-# Wake Notes for Hermes
+# Wake: Notes & Journal for Hermes
 
 A regular Hermes CLI plugin, not a memory provider; it does not modify Hermes built-in memory. The standalone Wake CLI and its Claude Code integration remain independent. The plugin subdirectory includes a snapshot of Wake's Python package so a Hermes catalog subdirectory install does not depend on the parent checkout. The snapshot intentionally has plugin-specific safety differences from `src/wake`; reconcile them explicitly when updating it rather than blindly copying the standalone package.
 
 ## Install from the Hermes Marketplace
 
-Wake Notes is a community plugin in the [Hermes Marketplace](https://hermes-agent.nousresearch.com/marketplace/wake-notes). It requires Hermes 0.22.2 or newer. Install by its catalog name:
+Wake: Notes & Journal is a community plugin in the [Hermes Marketplace](https://hermes-agent.nousresearch.com/marketplace/wake-notes). It requires Hermes 0.22.2 or newer. Install by its catalog name:
 
 ```sh
 hermes plugins install wake-notes
