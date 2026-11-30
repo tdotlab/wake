@@ -8,7 +8,7 @@ On top of that sits the part that makes Wake more than a folder of notes: **nigh
 
 Both halves are optional. Use the vault alone, the journals alone, or both.
 
-A regular Hermes plugin preview named `wake-notes` lives in [`plugins/wake`](plugins/wake/README.md). It offers opt-in vault setup, profile skills, manual journals, and a nightly journal job that setup creates by default with a one-key opt-out. It does not modify Hermes built-in memory. The standalone multi-agent Wake workflow below is unchanged.
+**Use Wake with Hermes:** [`wake-notes` is a community plugin in the Hermes Marketplace](https://hermes-agent.nousresearch.com/marketplace/wake-notes). Install it with `hermes plugins install wake-notes`, then run `hermes wake-notes setup`. Setup offers vault and profile-skill options and a nightly journal job, with an explicit opt-out. See the [plugin guide](plugins/wake/README.md) for requirements, privacy, and removal. The plugin does not modify Hermes built-in memory; the standalone multi-agent workflow below remains independent.
 
 ## The starter vault
 
@@ -120,7 +120,7 @@ Mostly the importer. The parser now handles the new export format; tests pass.
 
 ### Why it is built this way
 
-- **The model never touches your files.** It reads a staging folder and writes one draft. A script validates the draft (the required sections in order, a short summary, refs that exist in that day's record, no credential-looking values, no wikilinks, no Evidence section of its own), then publishes it. Rejected drafts go back to the model for a fix.
+- **The model drafts; code validates and publishes.** It is instructed to read staged material and write one draft. A script checks the required sections, length, citation refs, credential-looking values, wikilinks and Evidence section before publishing. Rejected drafts can be fixed. The Hermes journal agent runs with the user's host permissions and a terminal: its staging-only write boundary is an instruction, not an OS sandbox. See the [plugin guide](plugins/wake/README.md).
 - **Only your words count as yours.** Every message is tagged owner, agent, tool or other (a subagent brief, a peer, a notice). The prompts tell the model not to attribute anything else to you.
 - **Evidence over reflection.** Notes cite refs, and Evidence quotes the source, so a later reader (human or agent) can check a claim instead of trusting a summary of a summary.
 - **Secrets are redacted before the model sees anything**, using common token and password patterns. This is a safety net, not a guarantee; see Privacy.
@@ -181,7 +181,7 @@ The low-level steps, for either agent (`hermes` or `claude-code`):
 0 1 * * *  WAKE_TIMEZONE=Europe/Berlin /path/to/wake/.venv/bin/python -m wake cc-journal run
 ```
 
-**Hermes journal.** Hermes runs a pre-run script and, if there is work, an agent that writes the draft. `deploy/hermes/daily_journal.py` is that script and `skills/hermes-daily-journal/SKILL.md` is the skill the agent follows. `deploy/deploy-hermes.sh` copies the package, both shims, the skill and the tests to the machine that runs Hermes (set `HOST`, and `HERMES_USER` if it is not `hermes`). Then add a Hermes cron job that runs the script shortly after midnight and a second no-agent job running `vault_sync.py` every 30 minutes. See Hermes's cron documentation for the exact commands.
+**Hermes journal.** The [community plugin](plugins/wake/README.md) offers setup for a nightly job and can copy notes to a connected vault; it does not sync the vault. Alternatively, the standalone deployment uses `deploy/deploy-hermes.sh` to copy the package, shims, skill and tests to the Hermes machine (set `HOST`, and `HERMES_USER` if it is not `hermes`). That route requires separate Hermes cron jobs for the journal and `vault_sync.py`. See Hermes's cron documentation for the exact commands.
 
 ## Privacy
 
@@ -206,7 +206,7 @@ The tests use synthetic fixtures only. Nothing in them is real conversation text
 - Andrej Karpathy's [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) pattern is the basis of the vault: raw sources, an agent-maintained wiki, a schema file, and the ingest, query and lint operations.
 - [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian) by AgriciDaniel (MIT) shaped several ideas: the `hot.md` cache of what's live, splitting the catalog (`index.md`) from the history (`log.md`), an inbox, and immutable raw copies of sources. No code was taken from it.
 
-Wake works with [Hermes](https://github.com/NousResearch/hermes-agent) from Nous Research and [Claude Code](https://claude.com/claude-code) from Anthropic. It is not affiliated with either.
+Wake works with [Hermes](https://github.com/NousResearch/hermes-agent) from Nous Research and [Claude Code](https://claude.com/claude-code) from Anthropic. Its Hermes plugin is community-maintained; Wake is not a Nous Research or Anthropic product.
 
 ## License
 

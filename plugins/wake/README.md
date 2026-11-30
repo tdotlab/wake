@@ -1,18 +1,17 @@
-# Wake for Hermes (preview)
+# Wake Notes for Hermes
 
 A regular Hermes CLI plugin, not a memory provider; it does not modify Hermes built-in memory. The standalone Wake CLI and its Claude Code integration remain independent. The plugin subdirectory includes a snapshot of Wake's Python package so a Hermes catalog subdirectory install does not depend on the parent checkout. The snapshot intentionally has plugin-specific safety differences from `src/wake`; reconcile them explicitly when updating it rather than blindly copying the standalone package.
 
-## Install the preview
+## Install from the Hermes Marketplace
 
-This is not yet a catalog listing. Select and inspect a **full 40-character commit SHA** from the `hermes-plugin-preview` branch, then use it in the commands below. Without `--ref`, the installer uses the repository's default branch, which may not contain this plugin. Quote the identifier so the shell does not treat `#` as a comment.
+Wake Notes is a community plugin in the [Hermes Marketplace](https://hermes-agent.nousresearch.com/marketplace/wake-notes). It requires Hermes 0.22.2 or newer. Install by its catalog name:
 
 ```sh
-hermes plugins install --no-deps --no-enable --ref <FULL_COMMIT_SHA> 'tdotlab/wake#plugins/wake'
-hermes plugins enable --no-allow-tool-override wake-notes
+hermes plugins install wake-notes
 hermes wake-notes setup
 ```
 
-Replace `<FULL_COMMIT_SHA>` with the actual SHA, without angle brackets. Installation fetches the repository over the network; enabling may reconcile the Hermes dependency environment, including the Windows-only `tzdata` dependency. Check `hermes plugins list` and `hermes wake-notes --help` after enabling. Installing or enabling creates no job; `hermes wake-notes setup` offers the nightly job and records your answer.
+The catalog pins a reviewed commit; updates to this repository do not automatically change the catalog version. Installation fetches the repository over the network and may ask about dependencies and enabling; enabling may reconcile the Hermes dependency environment, including the Windows-only `tzdata` dependency. If you install it disabled, run `hermes plugins enable wake-notes` before setup. Check `hermes plugins list` and `hermes wake-notes --help` after enabling. Installing or enabling creates no job; setup offers the nightly job and records your answer.
 
 ## Migrating the earlier `wake` preview
 
@@ -64,4 +63,4 @@ Journal staging and notes contain personal conversation excerpts. Pattern redact
 
 ## Limitations
 
-The plugin requires in-process plugin isolation; under `plugins.isolation: host`, Hermes skips `ctx.register_cli_command`, so `hermes wake-notes` is unavailable. Plugin code and its subprocesses, including the scheduled journal agent, run with the invoking user's host permissions; Hermes plugin registration is not an OS sandbox. The plugin makes no claim of enforced staging-only confinement. It never git-syncs the vault: run the vault's own sync separately if you want one. Setup and removal call Hermes's own cron store module (`cron.jobs`) and picker inventory rather than public plugin APIs; a future Hermes release could move those seams. Scheduled execution was exercised against a disposable Hermes home (job creation, due firing, empty-day gate, commit and vault copy), not against a user's live profile; the model step depends on the profile's configured provider. This preview was tested against Hermes 0.22.2 and 0.23.4; compatibility with older versions has not been established.
+The plugin requires in-process plugin isolation; under `plugins.isolation: host`, Hermes skips `ctx.register_cli_command`, so `hermes wake-notes` is unavailable. Plugin code and its subprocesses, including the scheduled journal agent, run with the invoking user's host permissions; Hermes plugin registration is not an OS sandbox. The plugin makes no claim of enforced staging-only confinement. It never git-syncs the vault: run the vault's own sync separately if you want one. Setup and removal call Hermes's own cron store module (`cron.jobs`) and picker inventory rather than public plugin APIs; a future Hermes release could move those seams. Scheduled execution was exercised against a disposable Hermes home (job creation, due firing, empty-day gate, commit and vault copy), not against a user's live profile; the model step depends on the profile's configured provider. The catalog release was tested against Hermes 0.22.2 and 0.23.4; compatibility with older versions has not been established.
