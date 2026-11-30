@@ -1,6 +1,8 @@
-# Wake: Notes & Journal for Hermes
+# Wake: Notes & Journal
 
-A regular Hermes CLI plugin, not a memory provider; it does not modify Hermes built-in memory. The standalone Wake CLI and its Claude Code integration remain independent. The plugin subdirectory includes a snapshot of Wake's Python package so a Hermes catalog subdirectory install does not depend on the parent checkout. The snapshot intentionally has plugin-specific safety differences from `src/wake`; reconcile them explicitly when updating it rather than blindly copying the standalone package.
+Wake helps Hermes keep a plain-Markdown vault and a journal of its conversations. Create or connect a Wake-style vault, and optionally set up a nightly journal that summarizes the previous day's conversations with citations back to the source. You can use the vault, the journal, or both.
+
+This community plugin works with the current Hermes profile. It does not change Hermes's built-in memory or sync your vault; the standalone Wake CLI and its Claude Code integration remain independent.
 
 ## Install from the Hermes Marketplace
 
@@ -13,11 +15,7 @@ hermes wake-notes setup
 
 The catalog pins a reviewed commit; updates to this repository do not automatically change the catalog version. Installation fetches the repository over the network and may ask about dependencies and enabling; enabling may reconcile the Hermes dependency environment, including the Windows-only `tzdata` dependency. If you install it disabled, run `hermes plugins enable wake-notes` before setup. Check `hermes plugins list` and `hermes wake-notes --help` after enabling. Installing or enabling creates no job; setup offers the nightly job and records your answer.
 
-## Migrating the earlier `wake` preview
-
-The Hermes plugin is now named `wake-notes`; the standalone `wake` command and profile data at `$HERMES_HOME/wake/` are unchanged. The catalog's separate `wake` plugin is unrelated: do not disable or remove it as part of this migration. Existing preview jobs still refer to `wake:journal` and their old shim may prefer the unrelated `plugins/wake` directory. **Pause the old job by its verified ID before changing plugins**, and inspect it and `$HERMES_HOME/scripts/wake_plugin_journal.py` before proceeding.
-
-Install and enable `wake-notes` as above. Back up and move the old generated script aside manually; setup refuses to overwrite any different script, even one bearing the old generated marker. Run `hermes wake-notes setup`, select the journal options, and explicitly approve updating the saved job. The updated job uses `wake-notes:journal` and a new shim that looks in `plugins/wake-notes`. Review the job and resume it only after the update succeeds. Declining the update leaves the old job unchanged; a job with no saved ID is not adopted. Setup and unschedule also refuse a saved ID whose name, script, or skill does not match this journal. If the script path is shared or customized, resolve that ownership manually rather than moving someone else's file. The script is likewise preserved on future plugin upgrades if its generated content changes.
+**Before enabling the journal:** staged conversations and journal notes contain personal excerpts, and the configured model provider can see staged content. Redaction is pattern-based and not exhaustive. The scheduled agent has the invoking user's host permissions and a terminal; its write boundary is procedural, not an OS sandbox. See [Privacy](#privacy) and [Limitations](#limitations).
 
 ## Setup
 
@@ -57,6 +55,12 @@ A human can still run the workflow at a terminal. `hermes wake-notes journal sta
 
 The bundled `guides/journal.md` remains the human-authored guide; the scheduled agent uses the registered `wake-notes:journal` skill instead because its commit command is the generated profile script.
 
+## Migrating the earlier `wake` preview
+
+The Hermes plugin is now named `wake-notes`; the standalone `wake` command and profile data at `$HERMES_HOME/wake/` are unchanged. The catalog's separate `wake` plugin is unrelated: do not disable or remove it as part of this migration. Existing preview jobs still refer to `wake:journal` and their old shim may prefer the unrelated `plugins/wake` directory. **Pause the old job by its verified ID before changing plugins**, and inspect it and `$HERMES_HOME/scripts/wake_plugin_journal.py` before proceeding.
+
+Install and enable `wake-notes` as above. Back up and move the old generated script aside manually; setup refuses to overwrite any different script, even one bearing the old generated marker. Run `hermes wake-notes setup`, select the journal options, and explicitly approve updating the saved job. The updated job uses `wake-notes:journal` and a new shim that looks in `plugins/wake-notes`. Review the job and resume it only after the update succeeds. Declining the update leaves the old job unchanged; a job with no saved ID is not adopted. Setup and unschedule also refuse a saved ID whose name, script, or skill does not match this journal. If the script path is shared or customized, resolve that ownership manually rather than moving someone else's file. The script is likewise preserved on future plugin upgrades if its generated content changes.
+
 ## Privacy
 
 Journal staging and notes contain personal conversation excerpts. Pattern redaction is not exhaustive; the configured model provider can see staged content. Keep vaults private and review Evidence. See the root README and design for limitations.
@@ -64,3 +68,7 @@ Journal staging and notes contain personal conversation excerpts. Pattern redact
 ## Limitations
 
 The plugin requires in-process plugin isolation; under `plugins.isolation: host`, Hermes skips `ctx.register_cli_command`, so `hermes wake-notes` is unavailable. Plugin code and its subprocesses, including the scheduled journal agent, run with the invoking user's host permissions; Hermes plugin registration is not an OS sandbox. The plugin makes no claim of enforced staging-only confinement. It never git-syncs the vault: run the vault's own sync separately if you want one. Setup and removal call Hermes's own cron store module (`cron.jobs`) and picker inventory rather than public plugin APIs; a future Hermes release could move those seams. Scheduled execution was exercised against a disposable Hermes home (job creation, due firing, empty-day gate, commit and vault copy), not against a user's live profile; the model step depends on the profile's configured provider. The catalog release was tested against Hermes 0.22.2 and 0.23.4; compatibility with older versions has not been established.
+
+## For maintainers
+
+The plugin subdirectory includes a snapshot of Wake's Python package so a catalog subdirectory install does not depend on the parent checkout. The snapshot intentionally has plugin-specific safety differences from `src/wake`; reconcile them explicitly when updating it rather than blindly copying the standalone package.
