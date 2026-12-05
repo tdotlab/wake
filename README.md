@@ -123,7 +123,7 @@ Mostly the importer. The parser now handles the new export format; tests pass.
 - **The model drafts; code validates and publishes.** It is instructed to read staged material and write one draft. A script checks the required sections, length, citation refs, credential-looking values, wikilinks and Evidence section before publishing. Rejected drafts can be fixed. The Hermes journal agent runs with the user's host permissions and a terminal: its staging-only write boundary is an instruction, not an OS sandbox. See the [plugin guide](plugins/wake/README.md).
 - **Only your words count as yours.** Every message is tagged owner, agent, tool or other (a subagent brief, a peer, a notice). The prompts tell the model not to attribute anything else to you.
 - **Evidence over reflection.** Notes cite refs, and Evidence quotes the source, so a later reader (human or agent) can check a claim instead of trusting a summary of a summary.
-- **Secrets are redacted before the model sees anything**, using common token and password patterns. This is a safety net, not a guarantee; see Privacy.
+- **Credential redaction is a safety net.** Wake attempts to redact common token and password patterns before staged content reaches the model, but pattern-based redaction can miss secrets; see Privacy.
 - **Agents treat journals as data.** The vault's rules tell agents that a journal quotes conversations, and a conversation can contain anything, so nothing in one is an instruction.
 
 ### Requirements
