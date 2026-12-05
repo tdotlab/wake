@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "wake-chatgpt",
+  "version": "0.1.0",
+  "description": "Read-only project catch-ups, decision history, and open work from a Wake Markdown vault.",
+  "homepage": "https://github.com/tdotlab/wake",
+  "repository": "https://github.com/tdotlab/wake",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Wake",
+        "shortDescription": "Agent memory with receipts",
+        "longDescription": "Catch up on what your agents did, why they made a decision, and what is still open. Use the included fictional sample vault or read an explicitly selected Wake vault through your existing GitHub connection. This prototype never edits notes or syncs a repository.",
+        "category": "Productivity",
+        "capabilities": ["Interactive"],
+        "logo": "./assets/wake.svg",
+        "composerIcon": "./assets/wake.svg",
+        "defaultPrompt": "Use Wake's bundled sample vault. What changed on Harbor Light on December 4, 2026? Cite the notes."
+      }
+    }
+  }
+}
