@@ -122,7 +122,9 @@ class Note:
         self.props, self.body, self.has_fm = split_frontmatter(self.text)
         aliases = self.props.get("aliases") or []
         self.aliases = [aliases] if isinstance(aliases, str) else list(aliases)
-        self.links = [m.group(1).strip() for m in LINK_RE.finditer(strip_code(self.text)) if m.group(1).strip()]
+        # In a table Obsidian writes [[Note\\|label]]; the backslash is not part of the name.
+        targets = (m.group(1).rstrip("\\").strip() for m in LINK_RE.finditer(strip_code(self.text)))
+        self.links = [t for t in targets if t]
 
     @property
     def top(self) -> str:
@@ -299,6 +301,9 @@ def cmd_find(args) -> int:
 
 def cmd_log(args) -> int:
     path = VAULT / "log.md"
+    if not path.is_file():
+        print(f"No log.md in {VAULT}")
+        return 1
     text = path.read_text(encoding="utf-8")
     marker = "<!-- entries -->"
     entry = [f"## [{TODAY.isoformat()}] {args.op} | {args.title}"]
@@ -374,6 +379,11 @@ def cmd_sync(args) -> int:
     if not (VAULT / ".git").exists():
         print("Not a git repo; nothing to sync.")
         return 1
+    for name in ("rebase-merge", "rebase-apply", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD"):
+        if (VAULT / ".git" / name).exists():
+            print("A rebase, merge or similar is in progress in the vault. Nothing was touched; "
+                  "finish or abort it, then sync again.")
+            return 1
     has_remote = bool(git("remote", check=False).stdout.strip())
     git("add", "-A")
     if git("diff", "--cached", "--quiet", check=False).returncode != 0:

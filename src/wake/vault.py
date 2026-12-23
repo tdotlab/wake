@@ -35,9 +35,22 @@ def git(vault, *args):
     return run.returncode, (run.stdout + run.stderr).strip()
 
 
+def unfinished(vault):
+    """The git operation someone left half done in the vault, or ''. Pulling now would fail, and cleaning
+    up after that failure would throw away the conflicts they have resolved so far."""
+    for name, what in (('rebase-merge', 'rebase'), ('rebase-apply', 'rebase'), ('MERGE_HEAD', 'merge'),
+                       ('CHERRY_PICK_HEAD', 'cherry-pick'), ('REVERT_HEAD', 'revert')):
+        if (Path(vault) / '.git' / name).exists():
+            return what
+    return ''
+
+
 def sync_once(vault, message):
     """Pull, commit the journal folder and push. Returns (ok, output). Leaves the vault as it was on conflict."""
     log = []
+    busy = unfinished(vault)
+    if busy:
+        return False, f'A {busy} is in progress in the vault; finish or abort it, then sync again.'
     has_remote = bool(git(vault, 'remote')[1])
     if has_remote:
         code, out = git(vault, 'pull', '--rebase', '--autostash')
@@ -53,8 +66,9 @@ def sync_once(vault, message):
                        + ', '.join(paths) + '. Resolve them in the vault, then sync again.')
             return False, '\n'.join(log)
     git(vault, 'add', '-A', '--', 'journal')
-    if git(vault, 'diff', '--cached', '--quiet')[0] != 0:
-        code, out = git(vault, 'commit', '-m', message or 'wake: journal update')
+    if git(vault, 'diff', '--cached', '--quiet', '--', 'journal')[0] != 0:
+        # The path keeps anything else that is already staged out of this commit.
+        code, out = git(vault, 'commit', '-m', message or 'wake: journal update', '--', 'journal')
         log.append(out)
         if code != 0:
             return False, '\n'.join(log)

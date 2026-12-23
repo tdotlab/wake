@@ -97,7 +97,7 @@ def describe_calls(raw):
     for call in calls if isinstance(calls, list) else []:
         if not isinstance(call, dict):
             continue
-        fn = call.get('function') or {}
+        fn = call.get('function') if isinstance(call.get('function'), dict) else {}
         args = fn.get('arguments', '')
         try:
             args = json.loads(args) if isinstance(args, str) and args else args

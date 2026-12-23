@@ -111,14 +111,22 @@ def install_skills(destinations, vault=None, owner=None, force=False, today=None
             if out.exists() and not force:
                 skipped.append(str(out))
                 continue
-            if out.exists():
-                shutil.rmtree(out)
+            if out.exists() and out.resolve() == skill.resolve():
+                skipped.append(str(out))  # already the source; replacing it would delete it first
+                continue
+            files = {}
             for file in skill.rglob('*'):
                 if file.is_file():
                     data = file.read_bytes()
                     if file.suffix in TEXT_SUFFIXES:
                         data = render(data.decode('utf-8'), owner, today).encode('utf-8')
-                    write_file(out / file.relative_to(skill), data)
+                    files[file.relative_to(skill)] = data
+            if out.is_symlink():
+                out.unlink()
+            elif out.exists():
+                shutil.rmtree(out)
+            for rel, data in files.items():
+                write_file(out / rel, data)
             installed.append(str(out))
     return installed, skipped
 

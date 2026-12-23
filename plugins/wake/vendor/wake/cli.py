@@ -9,6 +9,7 @@
   vault-sync [--quiet]                            pull, commit and push the journal folder of the vault
 """
 from pathlib import Path
+from zoneinfo import ZoneInfoNotFoundError
 import argparse
 import json
 import os
@@ -24,6 +25,8 @@ def hermes_journal(args):
     home = Path(os.environ.get('HERMES_HOME') or Path.home() / '.hermes')
     db = args.db or home / 'state.db'
     vault = Path(args.vault) if args.vault else None
+    if vault and not vault.is_dir():  # moved or not mounted: do not start a new one in its place
+        raise ValueError(f'The vault folder {vault} is not there; connect it again or fix the path')
     vault_dir = vault / 'journal' / 'hermes' if vault else None
     return Journal(HermesSource(db, args.timezone), args.journal or home / 'journal', vault_dir=vault_dir), vault
 
@@ -161,6 +164,8 @@ def main(argv=None):
             return 0 if ok else 1
     except DraftRejected as error:
         parser.exit(1, f'Journal failed: {error}\n')
+    except ZoneInfoNotFoundError as error:
+        parser.exit(1, f'Journal failed: unknown time zone ({error}); use an IANA name such as Europe/Berlin\n')
     except (SourceChanged, ValueError, OSError, sqlite3.Error) as error:
         parser.exit(1, f'{"Failed" if args.command in ("init", "install-skills") else "Journal failed"}: {error}\n')
     return 0

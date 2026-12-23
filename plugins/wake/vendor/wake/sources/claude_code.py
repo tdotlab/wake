@@ -48,7 +48,7 @@ def text_of(content, images=False):
     for block in content if isinstance(content, list) else []:
         if isinstance(block, dict):
             if block.get('type') == 'text':
-                parts.append(block.get('text', ''))
+                parts.append(str(block.get('text') or ''))
             elif images and block.get('type') == 'image':
                 parts.append('[image]')
     return '\n'.join(parts)
@@ -59,7 +59,7 @@ def clean_human(content):
 
     def paste(m):
         body = m.group(1).strip()
-        clipped, _ = clip_middle(body, PASTE_LIMIT)
+        clipped, _ = clip_middle(redact(body), PASTE_LIMIT)  # first, or a cut can hide half a key
         return f'[pasted: {len(body)} chars]\n{clipped}\n[/pasted]'
     return PASTE_TAG.sub(paste, text).strip()
 
@@ -118,6 +118,9 @@ class ClaudeCodeSource:
         self.by_day = {d: [] for d in days}
         if not days:
             return
+        if not self.projects_dir.is_dir():
+            # "No transcripts here" must not be recorded as "nothing happened on these days".
+            raise FileNotFoundError(f'No Claude Code transcripts folder at {self.projects_dir}')
         since = day_bounds(min(days), self.timezone)[0]
         tz = ZoneInfo(self.timezone)
         sessions = []
@@ -146,21 +149,28 @@ class ClaudeCodeSource:
                     r = json.loads(line)
                 except ValueError:
                     continue
+                if not isinstance(r, dict):
+                    continue
                 kind = r.get('type')
                 if kind == 'custom-title':
-                    title = r.get('customTitle') or title
+                    title = redact(str(r.get('customTitle') or title or '')) or None
                 if kind not in ('user', 'assistant') or not r.get('uuid') or not r.get('timestamp'):
                     continue
                 if r.get('isSidechain') or str(r.get('entrypoint', '')).startswith('sdk'):
                     continue
-                if (r.get('origin') or {}).get('kind') == 'human':
+                origin = r.get('origin') if isinstance(r.get('origin'), dict) else {}
+                message = r.get('message') if isinstance(r.get('message'), dict) else {}
+                try:
+                    ts = parse_ts(r['timestamp'])
+                except (ValueError, TypeError, AttributeError):
+                    continue  # one odd record must not stop every journal after it
+                if origin.get('kind') == 'human':
                     human = True
                 cwd = cwd or r.get('cwd')
-                message = r.get('message') or {}
                 records[r['uuid']] = {  # a later copy of the same uuid in one file is the complete one
                     'uuid': r['uuid'], 'session': r.get('sessionId') or path.stem, 'type': kind,
-                    'ts': parse_ts(r['timestamp']), 'content': message.get('content'),
-                    'origin': (r.get('origin') or {}).get('kind'), 'meta': bool(r.get('isMeta')),
+                    'ts': ts, 'content': message.get('content'),
+                    'origin': origin.get('kind'), 'meta': bool(r.get('isMeta')),
                     'compact': bool(r.get('isCompactSummary') or r.get('isVisibleInTranscriptOnly')),
                     'api_error': bool(r.get('isApiErrorMessage'))}
         if not human or not records or self.excluded(cwd):
@@ -238,8 +248,8 @@ class ClaudeCodeSource:
             if r['api_error']:
                 return []
             blocks = content if isinstance(content, list) else [{'type': 'text', 'text': str(content or '')}]
-            prose = '\n'.join(b.get('text', '') for b in blocks if isinstance(b, dict) and b.get('type') == 'text').strip()
-            calls = [describe_tool(b.get('name', ''), b.get('input')) for b in blocks
+            prose = text_of(blocks).strip()
+            calls = [describe_tool(str(b.get('name') or ''), b.get('input')) for b in blocks
                      if isinstance(b, dict) and b.get('type') == 'tool_use']
             calls = [c for c in calls if c]
             if prose:

@@ -21,7 +21,7 @@ from .vault import default_timezone, default_vault, no_window, sync
 
 HOME = Path.home()
 STATE_DIR = HOME / '.wake' / 'claude-code-journal'
-PROJECTS_DIR = HOME / '.claude' / 'projects'
+PROJECTS_DIR = Path(os.environ.get('CLAUDE_CONFIG_DIR') or HOME / '.claude') / 'projects'
 VAULT = default_vault()
 TIMEZONE = default_timezone()
 START_DAY = os.environ.get('WAKE_START_DAY') or None  # earliest day to backfill; default: yesterday
@@ -112,11 +112,13 @@ def write_draft(task, model_run, cwd, log):
     partials = []
     for i, group in enumerate(groups, 1):
         output = str(Path(cwd) / f'partial-{i:02d}.md')
-        log(f'Slice {i}/{len(groups)}: ' + model_run(render_prompt(task, group, output, i, len(groups)), cwd)[:200])
-        if Path(output).is_file():
-            partials.append(output)
-    if not partials:
-        raise RuntimeError('no slice produced a partial note')
+        for _ in range(2):
+            log(f'Slice {i}/{len(groups)}: ' + model_run(render_prompt(task, group, output, i, len(groups)), cwd)[:200])
+            if Path(output).is_file():
+                break
+        else:  # merging the rest would publish a day with a hole in it and nothing to say so
+            raise RuntimeError(f'slice {i} of {len(groups)} produced no partial note')
+        partials.append(output)
     log('Merge: ' + model_run(merge_prompt(task, partials), cwd)[:300])
 
 
