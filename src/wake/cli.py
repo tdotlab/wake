@@ -9,6 +9,7 @@
   vault-sync [--quiet]                            pull, commit and push the journal folder of the vault
 """
 from pathlib import Path
+from zoneinfo import ZoneInfoNotFoundError
 import argparse
 import json
 import os
@@ -164,6 +165,8 @@ def main(argv=None):
             return 0 if ok else 1
     except DraftRejected as error:
         parser.exit(1, f'Journal failed: {error}\n')
+    except ZoneInfoNotFoundError as error:
+        parser.exit(1, f'Journal failed: unknown time zone ({error}); use an IANA name such as Europe/Berlin\n')
     except (SourceChanged, ValueError, OSError, sqlite3.Error) as error:
         parser.exit(1, f'{"Failed" if args.command in ("init", "install-skills") else "Journal failed"}: {error}\n')
     return 0

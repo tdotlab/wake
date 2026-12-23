@@ -143,6 +143,7 @@ Environment variables, so scheduled jobs see them too:
 | `WAKE_TIMEZONE` | IANA time zone that decides where a day ends, e.g. `Europe/Berlin` | `UTC` |
 | `WAKE_START_DAY` | earliest day to backfill, `YYYY-MM-DD` | yesterday |
 | `HERMES_HOME` | Hermes data folder | `~/.hermes` |
+| `CLAUDE_CONFIG_DIR` | Claude Code's folder, if you moved it | `~/.claude` |
 
 Set them permanently: on Windows with `setx WAKE_TIMEZONE Europe/Berlin` (and the same for the others; new shells only), on Linux in your shell profile or the cron environment.
 

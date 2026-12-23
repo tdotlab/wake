@@ -27,6 +27,7 @@ import tempfile
 import uuid
 
 REOPEN_DAYS = 3
+STUCK_AFTER = 3  # stagings without a published note before a day has to wait for the others
 PART_CHARS = 30000
 SUMMARY_LIMIT = 900
 DRAFT_LIMIT = 40000
@@ -48,12 +49,22 @@ EVIDENCE_NOTE = ('Built by the commit script from the source records, not writte
 TOKEN_RE = re.compile(
     r'\b(?:sk-[A-Za-z0-9_-]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}'
     r'|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|\d{8,10}:AA[A-Za-z0-9_-]{30,}'
-    r'|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|ntn_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_-]{20,})')
+    r'|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|ntn_[A-Za-z0-9]{30,}|glpat-[A-Za-z0-9_-]{20,}'
+    r'|[sr]k_(?:live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9+/=]{20,}|xapp-[A-Za-z0-9-]{20,}|hf_[A-Za-z0-9]{30,}'
+    r'|npm_[A-Za-z0-9]{30,}|gsk_[A-Za-z0-9]{40,}|xai-[A-Za-z0-9]{40,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}'
+    r'|GOCSPX-[A-Za-z0-9_-]{20,}|ya29\.[A-Za-z0-9_-]{20,}|dop_v1_[a-f0-9]{40,}'
+    r'|[MNO][A-Za-z0-9_-]{23,27}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,})')
+WEBHOOK_RE = re.compile(r'(?i)(https://(?:hooks\.slack\.com/services|(?:\w+\.)?discord(?:app)?\.com/api/webhooks)/)[\w/-]+')
 PRIVATE_KEY_RE = re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)', re.S)
 URL_CRED_RE = re.compile(r'(?i)\b([a-z][a-z0-9+.-]*://[^\s:/@]+:)[^\s@/]+@')
-BEARER_RE = re.compile(r'(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+')
+# A value, not the next word of a sentence: after "Authorization:" anything counts, elsewhere it must
+# look random. "bearer tokens" in a draft used to be rejected as a credential.
+BEARER_RE = re.compile(r'(?i)(authorization["\']?\s*[:=]\s*["\']?(?:bearer|basic|token)\s+)[A-Za-z0-9._~+/=-]+')
+BARE_BEARER_RE = re.compile(r'(?i)(bearer\s+)(?=[A-Za-z._~+/=-]*[0-9])[A-Za-z0-9._~+/=-]{8,}')
 ASSIGN_RE = re.compile(r'''(?ix)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|password|passwd
-                       |secret|client[_-]?secret)\s*["']?\s*[:=]\s*["']?)[^\s,"'}]+''')
+                       |bot[_-]?token|secret[_-]?access[_-]?key|private[_-]?key|secret[_-]?key
+                       |secret|client[_-]?secret|(?-i:\b[A-Z][A-Z0-9_]*_(?:TOKEN|PASS|PWD)))
+                       \s*\\?["']?\s*[:=]\s*\\?["']?)[^\s,"'}\\]+''')
 
 
 class DraftRejected(ValueError):
@@ -68,7 +79,9 @@ def redact(text):
     text = PRIVATE_KEY_RE.sub('[REDACTED PRIVATE KEY]', text)
     text = TOKEN_RE.sub('[REDACTED]', text)
     text = URL_CRED_RE.sub(r'\1[REDACTED]@', text)
+    text = WEBHOOK_RE.sub(r'\1[REDACTED]', text)
     text = BEARER_RE.sub(r'\1[REDACTED]', text)
+    text = BARE_BEARER_RE.sub(r'\1[REDACTED]', text)
     return ASSIGN_RE.sub(r'\1[REDACTED]', text)
 
 
@@ -171,8 +184,10 @@ def excerpt(message):
     return text.replace('[[', '[\\[')  # keep excerpts from becoming Obsidian links
 
 
-def build_evidence(body, messages, ref_re):
+def build_evidence(body, messages, ref_re, previous=''):
+    """One line per cited ref. A ref the source no longer has keeps its line from the `previous` section."""
     by_ref = {m['ref']: m for m in messages}
+    kept = {m.group(1): m.group(0) for m in re.finditer(r'^- `([^`]+)` \| .*$', previous, re.M)}
     cited = list(dict.fromkeys(ref_re.findall(body)))
     lines = []
     for ref in cited:
@@ -180,6 +195,8 @@ def build_evidence(body, messages, ref_re):
         if m:
             who = m['role'] if m.get('role') in ('call', 'event') else m.get('speaker', '?')
             lines.append(f"- `{ref}` | {who} | {m.get('source', '?')} | {m.get('time', '?')} | {excerpt(m)}")
+        elif ref in kept:
+            lines.append(kept[ref])
     if not lines:
         return '', 0
     return '## Evidence\n\n' + EVIDENCE_NOTE + '\n\n' + '\n'.join(lines) + '\n', len(lines)
@@ -271,7 +288,11 @@ class Journal:
             days = [d for d in days if forced or not self.is_written(state, d)
                     or (date.fromisoformat(today) - date.fromisoformat(d)).days <= self.reopen_days]
             self.source.begin(days)
-            for candidate in days:  # oldest first, so a backlog or a reopened day never starves
+            # Oldest first, so a backlog or a reopened day never starves. A day that was staged on several
+            # runs and never published goes last, so it cannot hold up every day after it.
+            tries = state.get('tries', {})
+            days = sorted(days, key=lambda d: (tries.get(d, 0) >= STUCK_AFTER, d))
+            for candidate in days:
                 written = self.is_written(state, candidate)
                 collected = self.source.collect(candidate)
                 if written and state['days'][candidate] == collected['fingerprint']:
@@ -286,6 +307,7 @@ class Journal:
                         log(f'No conversations on {candidate}; no note written')
                     continue
                 task = self.stage(collected)
+                state['tries'] = {**tries, candidate: tries.get(candidate, 0) + 1}
                 self.save_state(state)
                 return task
             self.save_state(state)
@@ -421,6 +443,7 @@ class Journal:
         meta.update({'written_by': written_by, 'generated': generated, 'evidence_refs': evidence_refs})
         atomic_write(self.root / '.meta' / f'{day}.json', json.dumps(meta, indent=2, ensure_ascii=False))
         state['days'][day] = manifest['fingerprint']
+        state.get('tries', {}).pop(day, None)
         if day in state.get('empty', []):  # conversations arrived after the day was recorded as empty
             state['empty'].remove(day)
         self.save_state(state)
@@ -493,8 +516,11 @@ class Journal:
                     continue  # empty days have no note, and an old empty one must not be copied to the vault
                 old = path.read_text(encoding='utf-8')
                 head, body = strip_frontmatter(old)
+                previous = section(body, 'Evidence')
                 body = strip_evidence(body)
-                evidence, count = build_evidence(body, self.source.collect(day)['messages'], self.source.ref_re)
+                # Agents delete old transcripts. What a note already quotes from them must outlive that.
+                evidence, count = build_evidence(body, self.source.collect(day)['messages'], self.source.ref_re,
+                                                 previous)
                 if count:
                     head = re.sub(r'^evidence_refs: .*\n', '', head, flags=re.M)
                     head = head.replace('\nwritten_by:', f'\nevidence_refs: {count}\nwritten_by:', 1)
